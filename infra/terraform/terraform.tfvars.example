@@ -1,0 +1,4 @@
+aws_region            = "eu-central-1"
+environment           = "dev"
+project_prefix        = "sentinel-lakehouse-zlatko"
+databricks_account_id = "00000000-0000-0000-0000-000000000000"

@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    sentinel_lakeflow_cdc_pipeline:
+      name: "[${bundle.target}] Sentinel Lakeflow Declarative CDC Pipeline"
+      catalog: ${var.catalog}
+      target: silver
+      serverless: true
+      channel: CURRENT
+      photon: true
+      continuous: false
+      configuration:
+        sentinel.landing_s3_uri: ${var.landing_s3_uri}
+      libraries:
+        - file:
+            path: ../../pipelines/lakeflow_dlt_cdc.py

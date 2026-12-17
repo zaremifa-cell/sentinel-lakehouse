@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local Lakehouse data & Spark artifacts
+data/
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+
+# Environment & secrets
+.env
+*.tfvars
+!infra/terraform/terraform.tfvars.example
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Databricks & OS
+.databricks/
+.DS_Store
+.idea/
+.vscode/

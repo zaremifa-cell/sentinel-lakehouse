@@ -1,0 +1,61 @@
+name: Sentinel Lakehouse CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-typecheck-test:
+    name: Lint, Typecheck & PySpark Delta Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (required for PySpark 3.5 + Delta Lake)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 & dependencies
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --extra dev
+
+      - name: Ruff lint & format check
+        run: |
+          uv run ruff check src tests pipelines orchestration
+          uv run ruff format --check src tests pipelines orchestration
+
+      - name: Mypy static type check
+        run: uv run mypy src
+
+      - name: Run PySpark + Delta Lake test suite
+        run: uv run pytest --cov=sentinel_lakehouse --cov-report=term-missing
+
+      - name: Run end-to-end local Medallion + AI demo
+        run: uv run sentinel run-all --seed 42 --output-dir ./data/ci-demo
+
+  validate-infra:
+    name: Validate Terraform IaC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform format & validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate

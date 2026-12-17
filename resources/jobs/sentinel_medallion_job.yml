@@ -1,0 +1,104 @@
+resources:
+  jobs:
+    sentinel_medallion_workflow:
+      name: "[${bundle.target}] Sentinel Lakehouse — Medallion & AI Pipeline"
+      description: >
+        End-to-end FinTech Medallion Lakehouse DAG: Bronze CDC/Payments ingestion ->
+        Silver SCD Type 2 & DQ Quarantine -> Streaming Velocity Alerts ->
+        Gold Kimball Star Schema & KPIs -> AI Data Quality Incident Triage.
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+
+      schedule:
+        quartz_cron_expression: "0 0/30 * * * ?"
+        timezone_id: "UTC"
+        pause_status: PAUSED
+
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+
+      environments:
+        - environment_key: sentinel_serverless_env
+          spec:
+            client: "2"
+            dependencies:
+              - ../dist/*.whl
+
+      tasks:
+        - task_key: ingest_bronze
+          environment_key: sentinel_serverless_env
+          python_wheel_task:
+            package_name: sentinel_lakehouse
+            entry_point: sentinel
+            parameters:
+              - "run-task"
+              - "bronze"
+              - "--env"
+              - "databricks"
+              - "--catalog"
+              - "${var.catalog}"
+          max_retries: 2
+          min_retry_interval_millis: 30000
+
+        - task_key: transform_silver_scd2_dq
+          depends_on:
+            - task_key: ingest_bronze
+          environment_key: sentinel_serverless_env
+          python_wheel_task:
+            package_name: sentinel_lakehouse
+            entry_point: sentinel
+            parameters:
+              - "run-task"
+              - "silver"
+              - "--env"
+              - "databricks"
+              - "--catalog"
+              - "${var.catalog}"
+          max_retries: 2
+          min_retry_interval_millis: 30000
+
+        - task_key: detect_streaming_velocity
+          depends_on:
+            - task_key: transform_silver_scd2_dq
+          environment_key: sentinel_serverless_env
+          python_wheel_task:
+            package_name: sentinel_lakehouse
+            entry_point: sentinel
+            parameters:
+              - "run-task"
+              - "streaming"
+              - "--env"
+              - "databricks"
+              - "--catalog"
+              - "${var.catalog}"
+
+        - task_key: build_gold_star_schema_and_kpis
+          depends_on:
+            - task_key: detect_streaming_velocity
+          environment_key: sentinel_serverless_env
+          python_wheel_task:
+            package_name: sentinel_lakehouse
+            entry_point: sentinel
+            parameters:
+              - "run-task"
+              - "gold"
+              - "--env"
+              - "databricks"
+              - "--catalog"
+              - "${var.catalog}"
+
+        - task_key: ai_dq_incident_triage
+          depends_on:
+            - task_key: transform_silver_scd2_dq
+          environment_key: sentinel_serverless_env
+          python_wheel_task:
+            package_name: sentinel_lakehouse
+            entry_point: sentinel
+            parameters:
+              - "run-task"
+              - "triage"
+              - "--env"
+              - "databricks"
+              - "--catalog"
+              - "${var.catalog}"

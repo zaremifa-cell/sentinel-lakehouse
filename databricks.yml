@@ -1,0 +1,47 @@
+# Databricks Asset Bundle (DAB) root manifest
+# Deploy to dev:  databricks bundle deploy -t dev
+# Deploy to prod: databricks bundle deploy -t prod
+# Validate:       databricks bundle validate -t dev
+
+bundle:
+  name: sentinel_lakehouse
+
+include:
+  - resources/jobs/*.yml
+  - resources/pipelines/*.yml
+
+artifacts:
+  sentinel_wheel:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+variables:
+  catalog:
+    description: Target Unity Catalog name for Medallion schemas
+    default: sentinel_dev
+  landing_s3_uri:
+    description: S3 landing bucket URI managed via Unity Catalog External Location
+    default: s3://sentinel-lakehouse-dev-landing/
+  alert_email:
+    description: On-call notification address for job failures and SLA breaches
+    default: data-platform-oncall@example.com
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: sentinel_dev
+      landing_s3_uri: s3://sentinel-lakehouse-dev-landing/
+
+  prod:
+    mode: production
+    variables:
+      catalog: sentinel_prod
+      landing_s3_uri: s3://sentinel-lakehouse-prod-landing/
+    permissions:
+      - level: CAN_VIEW
+        group_name: analytics-engineers
+      - level: CAN_MANAGE_RUN
+        group_name: data-platform-engineers
